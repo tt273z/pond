@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title></title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='82' text-anchor='middle' font-size='86'%3E🦦%3C/text%3E%3C/svg%3E">
+<style>
+:root{--ink:#183653;--paper:#fffef7;--line:2px solid var(--ink);font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-weight:500}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:linear-gradient(#86e8ea,#5cd4e7 55%,#48bfe0);height:100dvh}
+canvas{display:block;image-rendering:pixelated}
+#pond{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+nav,button,.line{display:flex;align-items:center}
+button{cursor:pointer;justify-content:center;gap:9px;border:var(--line);border-radius:10px;background:var(--paper);color:inherit;font:inherit;padding:0;touch-action:manipulation}
+button:focus-visible{outline:var(--line);outline-offset:3px}
+@media(hover:hover){button:enabled:hover{filter:brightness(.96)}}
+button:enabled:active{filter:brightness(.9)}
+button:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true],.yellow{background:#ffe383}
+#sound{position:fixed;top:max(26px,env(safe-area-inset-top));right:3%;width:44px;height:44px}
+#sound[aria-pressed=false] .on,#sound[aria-pressed=true] .off{display:none}
+nav{position:fixed;bottom:max(6vh,calc(env(safe-area-inset-bottom) + 21px));left:50%;transform:translateX(-50%);gap:16px}
+nav button,#release{padding:0 26px;height:54px;font-size:18px;letter-spacing:1px;font-weight:600;white-space:nowrap}
+nav svg{width:26px;height:26px}
+#remove[aria-pressed=true]{background:#ffb5a6}
+#notice{position:fixed;bottom:calc(max(6vh,env(safe-area-inset-bottom)) + 80px);left:50%;transform:translateX(-50%);pointer-events:none;font-size:14px;white-space:nowrap}
+dialog{padding:20px 24px 24px;width:min(556px,94vw);max-width:100%;max-height:94dvh;border:var(--line);border-radius:14px;background:var(--paper);color:inherit}
+dialog::backdrop{background:#0e395c55}
+.line{justify-content:space-between;gap:8px}h2{margin:0;font-size:20px;font-weight:600}
+#close{width:34px;height:34px;font-size:23px;line-height:1}
+#grid{margin:18px auto;width:100%;max-width:60vh;touch-action:none;cursor:crosshair;outline:var(--line);border-radius:4px}
+#palette{display:grid;grid-template-columns:repeat(8,1fr);gap:9px;margin:18px 0}
+#palette button{border-radius:6px;height:32px;border-color:transparent}
+#palette button[aria-label="白色"]{border-color:#d6e1e4}
+#palette button[aria-pressed=true]{outline:var(--line);outline-offset:2px}
+.brushes button{flex:1;height:38px;font-size:14px;border-radius:7px}
+#release{width:100%;height:46px;margin-top:18px}
+#savingError,#unlockError{color:#ad273d;font-size:14px;text-align:center}
+#savingError:empty,#unlockError:empty{display:none}
+#gate{width:min(354px,92vw)}
+#gate input{display:block;width:100%;margin:18px 0;padding:10px;border:var(--line);border-radius:8px;font:inherit;color:inherit;user-select:text;-webkit-user-select:text}
+#gate button{flex:1;height:42px}
+@media(max-width:620px),(max-height:520px){
+ #sound{top:max(18px,env(safe-area-inset-top));right:16px;width:40px;height:40px}
+ nav{gap:12px;bottom:max(30px,calc(env(safe-area-inset-bottom) + 14px))}nav button{height:48px;padding:0 20px;font-size:16px;gap:7px}nav svg{width:23px;height:23px}
+ #notice{bottom:calc(max(30px,env(safe-area-inset-bottom)) + 82px);font-size:14px}
+ dialog{padding:14px 15px 22px}.brushes{gap:5px}.brushes button{font-size:13px}#palette{gap:8px}
+}
+</style>
+</head>
+<body>
+<canvas id="pond" aria-label="会游泳的像素小鱼"></canvas>
+<button id="sound" aria-label="音效" aria-pressed="false">
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 9h4l5-5v16l-5-5H3z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/>
+  </svg>
+</button>
+<nav>
+  <button id="draw" class="yellow">
+    <svg aria-hidden="true" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m4 16 13-13q1-1 2 0l4 4q1 1 0 2L10 22l-7 1zM14 6l6 6M4 16l6 6"/></svg>放鱼
+  </button>
+  <button id="remove" aria-pressed="false" disabled>
+    <svg id="cleaver" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" stroke="#303c49" stroke-width="2.2" stroke-linejoin="round">
+      <path fill="#737d86" d="m18 15 3-3 9 10q1 2-2 4l-2-1z"/>
+      <path fill="#c0c6ca" d="M2 13 13 2l10 10-11 11Q5 19 2 13Z"/>
+      <circle cx="12.5" cy="7" r="1.3" fill="#46505a" stroke="none"/>
+    </svg>杀鱼
+  </button>
+</nav>
+<div id="notice" role="status"></div>
+<dialog id="gate" aria-labelledby="gateTitle">
+  <form id="unlockForm" method="dialog">
+    <h2 id="gateTitle"><label for="password">请输入杀鱼密码</label></h2>
+    <input id="password" type="password" autocomplete="current-password" required autofocus>
+    <p id="unlockError" role="alert"></p>
+    <div class="line"><button type="button" id="cancelUnlock">取消</button><button id="unlock" class="yellow">解锁</button></div>
+  </form>
+</dialog>
+<dialog id="editor" aria-labelledby="heading">
+  <div class="line"><h2 id="heading">放鱼</h2><button id="close" aria-label="关闭">×</button></div>
+  <canvas id="grid" width="840" height="540" aria-label="小鱼像素画板"></canvas>
+  <div class="line brushes">
+    <button data-tool="pen" aria-pressed="true">画笔</button><button data-tool="fill" aria-pressed="false">填色</button><button data-tool="erase" aria-pressed="false">橡皮</button>
+    <button id="undo">撤销</button><button id="clear">清空</button>
+  </div>
+  <div id="palette"></div>
+  <p id="savingError" role="alert"></p>
+  <button id="release" class="yellow">放入</button>
+</dialog>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const ink = '#183653';
+const colors = [ink,'#ffffff','#ffdcb8','#ff9a37','#ff603a','#ff8199','#e54876','#af85f6',
+  '#7655cb','#5084ee','#63ccff','#30d6c8','#57ba71','#a6e568','#ffe053','#96564f'];
+
+function bitmap(rows, palette, canvas = document.createElement('canvas')) {
+  canvas.width = Math.max(...rows.map(row => row.length));
+  canvas.height = rows.length;
+  const brush = canvas.getContext('2d');
+  rows.forEach((row, top) => [...row].forEach((mark, left) => {
+    if (!palette[mark]) return;
+    brush.fillStyle = palette[mark];
+    brush.fillRect(left, top, 1, 1);
+  }));
+  return canvas;
+}
+
+const cleaverCursor = `url("data:image/svg+xml,${encodeURIComponent(get('cleaver').outerHTML)}") 5 16, crosshair`;
+const pond = get('pond');
+const ctx = pond.getContext('2d');
+const editor = get('editor');
+let width, height, unit;
+function resize() {
+  width = pond.width = innerWidth;
+  height = pond.height = innerHeight;
+  unit = Math.max(2, Math.min(Math.max(width/240,Math.min(width/132, height/200)), height/145, 8));
+  ctx.imageSmoothingEnabled = false;
+}
+resize();
+window.addEventListener('resize', resize);
+let time = 0;
+const reflections = Array.from({length:55},(_,index) => ({
+  left: (index*.618+0.04)%1, top: (index*.291+.11)%1, phase:index*2.59
+}));
+function water() {
+  ctx.clearRect(0,0,width,height);
+  const pixel = Math.max(2,Math.round(unit*.68));
+  for (const {left,top,phase} of reflections.slice(0, Math.min(55,Math.ceil(width*height/22000)))) {
+    const across = Math.round(left*width + Math.sin(time*.6+phase)*7);
+    const down = Math.round(top*height + Math.cos(time+phase)*2);
+    const glint = (1+Math.sin(time*1.5+phase))*.5;
+    ctx.fillStyle = '#eeffff';
+    if (phase%5 < 1.25) {
+      ctx.globalAlpha = .1 + .85*glint**3;
+      const length = Math.round(glint*2);
+      ctx.fillRect(across-length*pixel,down,(1+2*length)*pixel,pixel);
+      ctx.fillRect(across,down-length*pixel,pixel,(1+2*length)*pixel);
+    } else {
+      ctx.globalAlpha = .17 + glint*.28;
+      ctx.fillRect(across,down,(4+Math.round(glint*6))*pixel,pixel);
+      ctx.fillRect(across-3*pixel,down-pixel,3*pixel,pixel);
+      if (phase%4>2) ctx.fillRect(across+7*pixel,down+2*pixel,4*pixel,pixel);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+const storageKey = 'pixel-pond-v1';
+const shared = location.protocol !== 'file:';
+let fish = [], removing = false, hovered, clockOffset = 0, connected = !shared;
+const particles = [];
+function tapWater(left,top) {
+  const start = performance.now();
+  pop(360);
+  for (const item of fish) {
+    if (!item.visible) continue;
+    const distance = Math.hypot(item.center-left,item.level-top);
+    const strength = 1-Math.max(0,distance-item.wide/2)/Math.max(150,unit*46);
+    if (strength <= 0) continue;
+    item.dart = {start,strength,direction:item.level < top ? -1 : 1};
+  }
+}
+function createFish(data) {
+  const seed = parseInt(data.id.slice(0,8),16);
+  const sprite = bitmap(data.rows,colors);
+  return {data,sprite,top:.26+.36*random(seed),seed,phase:random(seed+1)*6.28,speed:.032+random(seed+2)*.022};
+}
+function random(seed) {
+  const value = Math.sin(seed*12.9898)*43758.5453;
+  return value-Math.floor(value);
+}
+function updateControls() {
+  get('remove').disabled = !connected || !fish.length;
+  if (removing && get('remove').disabled) mode(false);
+}
+function saveLocal() {
+  updateControls();
+  try {
+    localStorage.setItem(storageKey,JSON.stringify(fish.map(item=>item.data)));
+  } catch {message('浏览器未能保存，请保持网页打开')}
+}
+function kill(id) {
+  const index = fish.findIndex(item=>item.data.id === id);
+  if (index < 0) return;
+  const [target] = fish.splice(index,1);
+  if (target === hovered) hovered = null;
+  updateControls();
+  if (!target.visible) return;
+  pop(180);
+  for (let step=0;step<13;step++) {
+    const angle = Math.random()*Math.PI*2;
+    const speed = 4+Math.random()*9;
+    particles.push({left:target.center,top:target.level,start:performance.now(),
+      across:Math.cos(angle)*speed,down:Math.sin(angle)*speed-3,size:.7+Math.random(),
+      color:['#c72043','#fd4054','#a7163a'][step%3]});
+  }
+}
+function splash(now) {
+  for (let index = particles.length-1; index>=0; index--) {
+    const dot = particles[index];
+    const age = Math.max(0,(now-dot.start)/550);
+    if (age>=1) { particles.splice(index,1); continue }
+    ctx.globalAlpha = 1-age*age;
+    ctx.fillStyle = dot.color;
+    const size = Math.ceil(unit*dot.size*(1-age));
+    ctx.fillRect(Math.round(dot.left+dot.across*unit*age),Math.round(dot.top+(dot.down+age*7)*unit*age),size,size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function swim(item,now,frameTime) {
+  const {sprite,phase} = item;
+  const scale = Math.min(9,24/sprite.width,17/sprite.height);
+  const pixel = unit*scale;
+  const wide = item.wide = pixel*sprite.width;
+  const tall = item.tall = pixel*sprite.height;
+  const distance = .63+Math.max(0,now-item.data.born)/1000*item.speed;
+  const pass = Math.floor(distance/1.26);
+  const progress = distance%1.26-.13;
+  const dir = pass === 0 ? -1 : random(item.seed+pass*2+1)>.5 ? 1 : -1;
+  const top = pass === 0 ? item.top : .14+.59*random(item.seed+pass*2+2);
+  const sway = Math.sin(time*.78+phase);
+  item.center = Math.round((dir === 1 ? progress : 1-progress)*width);
+  item.level = Math.round(top*height+sway*unit*2);
+  let flick = 0;
+  if (item.dart) {
+    const {start,strength,direction} = item.dart;
+    const age = Math.max(0,(frameTime-start)/1400);
+    if (age>=1) item.dart = null;
+    else {
+      const burst = strength*age*(1-age)**4*12;
+      item.center += Math.round(dir*burst*width*item.speed*.75);
+      item.level += Math.round(direction*burst*unit*6);
+      flick = strength*burst*Math.sin(age*32);
+    }
+  }
+  item.visible = item.center+wide/2>0 && item.center-wide/2<width;
+  if (!item.visible) return;
+  ctx.save();
+  ctx.translate(item.center,item.level);
+  ctx.scale(dir,1);
+  if (removing && item === hovered) ctx.scale(1.12,1.12);
+  const tail = Math.sin(time*5+phase)+flick;
+  const cut = Math.floor(sprite.width*.32);
+  const edge = Math.round(-wide/2);
+  const upper = Math.round(-tall/2);
+  const split = Math.round(edge+cut*pixel);
+  ctx.drawImage(sprite,cut,0,sprite.width-cut,sprite.height,split,upper,Math.round(wide)+edge-split,Math.round(tall));
+  for (let col=0; col<cut; col++) {
+    const offset = Math.round(tail*(1-col/cut)*Math.min(tall*.11,pixel*1.3));
+    const start = Math.round(edge+col*pixel);
+    ctx.drawImage(sprite,col,0,1,sprite.height,start,upper+offset,Math.round(edge+(col+1)*pixel)-start,Math.round(tall));
+  }
+  ctx.restore();
+}
+function tick(now) {
+  const clock = Date.now()+clockOffset;
+  time = clock/1000;
+  water();
+  for (const item of fish) swim(item,clock,now);
+  splash(now);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+let audio;
+function pop(frequency = 440) {
+  if (!audio || audio.state !== 'running') return;
+  const tone = audio.createOscillator();
+  const gain = audio.createGain();
+  const start = audio.currentTime;
+  tone.frequency.setValueAtTime(frequency,start);
+  tone.frequency.exponentialRampToValueAtTime(frequency*1.9,start+.12);
+  gain.gain.setValueAtTime(.08,start);
+  gain.gain.exponentialRampToValueAtTime(.0001,start+.23);
+  tone.connect(gain).connect(audio.destination);
+  tone.start();
+  tone.stop(start+.25);
+}
+get('sound').onclick = async () => {
+  audio ??= new AudioContext();
+  const enable = get('sound').getAttribute('aria-pressed') === 'false';
+  if (enable) await audio.resume();
+  else await audio.suspend();
+  get('sound').setAttribute('aria-pressed',enable);
+  pop();
+};
+const notice = get('notice');
+let timer;
+function message(text = '') {
+  clearTimeout(timer);
+  notice.textContent = text;
+  if (text) timer = setTimeout(() => message(),2200);
+}
+const gate = get('gate');
+const password = get('password');
+let killKey, lockTimer, unlockRequest;
+function revoke(key) {
+  fetch('/api/lock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key}),keepalive:true}).catch(()=>{});
+}
+function mode(active) {
+  if (!active && killKey) {
+    clearTimeout(lockTimer);
+    revoke(killKey);
+    killKey = null;
+  }
+  removing = active;
+  get('remove').setAttribute('aria-pressed',active);
+  pond.style.cursor = active ? cleaverCursor : 'default';
+  hovered = null;
+}
+get('remove').onclick = () => {
+  if (!shared || removing) return mode(!removing);
+  if (!window.isSecureContext) return message('请使用 HTTPS 访问鱼塘');
+  get('unlockError').textContent = '';
+  gate.showModal();
+};
+function cancelUnlock() {
+  unlockRequest = null;
+  password.value = '';
+  gate.close();
+}
+get('cancelUnlock').onclick = cancelUnlock;
+gate.oncancel = cancelUnlock;
+get('unlockForm').onsubmit = async event => {
+  event.preventDefault();
+  if (get('unlock').disabled) return;
+  get('unlock').disabled = true;
+  get('unlockError').textContent = '';
+  const pending = send('unlock',{password:password.value});
+  unlockRequest = pending;
+  password.value = '';
+  try {
+    const result = await pending;
+    if (unlockRequest!==pending || !gate.open || get('remove').disabled) return revoke(result.key);
+    cancelUnlock();
+    killKey = result.key;
+    mode(true);
+    lockTimer = setTimeout(()=>mode(false),result.sessionDuration);
+    message('已解锁杀鱼，5 分钟后自动退出');
+  } catch (error) {
+    if (unlockRequest!==pending) return;
+    get('unlockError').textContent = error.message;
+    password.focus();
+  } finally {
+    unlockRequest = null;
+    get('unlock').disabled = false;
+  }
+};
+window.addEventListener('pagehide',()=>{
+  if (gate.open) cancelUnlock();
+  mode(false);
+});
+function hit(event) {
+  return fish.findLast(item => item.visible && Math.abs(event.clientX-item.center) <= Math.max(item.wide/2,22) &&
+    Math.abs(event.clientY-item.level) <= Math.max(item.tall/2,22));
+}
+pond.onpointermove = event => {
+  hovered = removing && hit(event);
+};
+pond.onpointerleave = () => { hovered = null };
+let undoKill, undoTimer;
+pond.onpointerdown = async event => {
+  if (event.button !== 0) return;
+  if (!removing) return tapWater(event.clientX,event.clientY);
+  const target = hit(event);
+  if (!target || target.pending) return;
+  target.pending = true;
+  try {
+    const id = target.data.id;
+    const result = shared ? await send('kill',{id,key:killKey}) : null;
+    if (!shared) { kill(id); saveLocal() }
+    clearTimeout(undoTimer);
+    undoKill = async () => {
+      undoKill = null;
+      try {
+        if (shared) await send('undo',{token:result.token});
+        else { fish.push(target); saveLocal() }
+        pop();
+      } catch (error) { message(error.message) }
+    };
+    undoTimer = setTimeout(()=>{undoKill = null},5000);
+  } catch (error) { message(error.message) }
+  finally { target.pending = false }
+};
+
+const grid = get('grid');
+const paint = grid.getContext('2d');
+const columns = 42, rows = 27, cell = grid.width/columns;
+const blank = () => Array(columns*rows).fill('.');
+let pixels = blank(), tool = 'pen', color = 0, stroke;
+const steps = [];
+function refresh() {
+  pixels.forEach((mark,index) => {
+    const col = index%columns, row = Math.floor(index/columns);
+    paint.fillStyle = colors[mark] || ((col+row)%2 ? '#e5f6fa' : '#cde8ef');
+    paint.fillRect(col*cell,row*cell,cell,cell);
+  });
+  get('undo').disabled = !steps.length;
+  get('clear').disabled = get('release').disabled = !pixels.some(mark => mark !== '.');
+}
+function chooseTool(name) {
+  tool = name;
+  for (const button of document.querySelectorAll('[data-tool]')) {
+    button.setAttribute('aria-pressed',button.dataset.tool === name);
+  }
+}
+for (const button of document.querySelectorAll('[data-tool]')) {
+  button.onclick = () => chooseTool(button.dataset.tool);
+}
+function chooseColor(index) {
+  color = index;
+  if (tool === 'erase') chooseTool('pen');
+  Array.from(get('palette').children).forEach((button,position) => button.setAttribute('aria-pressed',index === position));
+}
+const names = ['深蓝','白色','浅杏','橙色','橘红','粉色','玫红','淡紫','紫色','蓝色','天蓝','青色','绿色','浅绿','金黄','棕色'];
+colors.forEach((value,index) => {
+  const button = document.createElement('button');
+  button.style.background = value;
+  button.setAttribute('aria-label',names[index]);
+  button.onclick = () => chooseColor(index);
+  get('palette').append(button);
+});
+chooseColor(0);
+function remember() {
+  steps.push(pixels.slice());
+  if (steps.length > 100) steps.shift();
+}
+function undoStroke() {
+  if (!steps.length) return;
+  pixels = steps.pop();
+  refresh();
+}
+get('undo').onclick = undoStroke;
+get('clear').onclick = () => {
+  remember();
+  pixels = blank();
+  refresh();
+};
+function fill(start) {
+  const original = pixels[start];
+  if (original === color) return;
+  const queue = [start];
+  while (queue.length) {
+    const index = queue.pop();
+    if (pixels[index] !== original) continue;
+    pixels[index] = color;
+    if (index%columns) queue.push(index-1);
+    if (index%columns !== columns-1) queue.push(index+1);
+    queue.push(index-columns,index+columns);
+  }
+}
+function point(event) {
+  const box = grid.getBoundingClientRect();
+  return {col:Math.min(columns-1,Math.max(0,Math.floor((event.clientX-box.left)*columns/box.width))),
+    row:Math.min(rows-1,Math.max(0,Math.floor((event.clientY-box.top)*rows/box.height)))};
+}
+function drawStroke(event) {
+  if (!stroke || stroke.pointer !== event.pointerId) return;
+  const {col,row} = point(event);
+  const distance = Math.max(1,Math.abs(col-stroke.col),Math.abs(row-stroke.row));
+  for (let step=1; step<=distance; step++) {
+    const across = Math.round(stroke.col+(col-stroke.col)*step/distance);
+    const down = Math.round(stroke.row+(row-stroke.row)*step/distance);
+    pixels[down*columns+across] = tool === 'erase' ? '.' : color;
+  }
+  stroke = {col,row,pointer:event.pointerId};
+  refresh();
+}
+grid.onpointerdown = event => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  const start = point(event);
+  remember();
+  if (tool === 'fill') {
+    fill(start.row*columns+start.col);
+    refresh();
+    return;
+  }
+  grid.setPointerCapture(event.pointerId);
+  stroke = {...start,pointer:event.pointerId};
+  drawStroke(event);
+};
+grid.onpointermove = drawStroke;
+grid.onlostpointercapture = () => { stroke = null };
+get('draw').onclick = () => {
+  mode(false);
+  refresh();
+  editor.showModal();
+};
+get('close').onclick = () => editor.close();
+document.addEventListener('keydown',event => {
+  if (gate.open) return;
+  if (!editor.open && event.key === 'Escape') mode(false);
+  if ((editor.open || undoKill) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    if (editor.open) undoStroke();
+    else undoKill();
+  }
+});
+function crop() {
+  let left = columns, right = 0, top = rows, bottom = 0;
+  pixels.forEach((mark,index) => {
+    if (mark === '.') return;
+    left = Math.min(left,index%columns);
+    right = Math.max(right,index%columns);
+    top = Math.min(top,Math.floor(index/columns));
+    bottom = Math.max(bottom,Math.floor(index/columns));
+  });
+  const result = [];
+  for (let row=top;row<=bottom;row++) result.push(pixels.slice(row*columns+left,row*columns+right+1));
+  return result;
+}
+get('release').onclick = async () => {
+  const rows = crop().map(row=>row.reverse());
+  get('savingError').textContent = '';
+  if (shared) {
+    editor.inert = true;
+    try { await send('add',{rows}) }
+    catch (error) {
+      get('savingError').textContent = error.message;
+      return;
+    } finally { editor.inert = false }
+  } else {
+    fish.push(createFish({rows,id:crypto.randomUUID(),born:Date.now()}));
+    saveLocal();
+  }
+  editor.close();
+  pop(540);
+  pixels = blank();
+  steps.length = 0;
+  chooseTool('pen');
+  chooseColor(0);
+};
+editor.oncancel = event => { if (editor.inert) event.preventDefault() };
+
+async function send(action,body) {
+  if (!connected) throw new Error('鱼塘正在重连，请稍后再试');
+  let response;
+  try {
+    response = await fetch(`/api/${action}`,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)
+    });
+  } catch { throw new Error('网络异常，请检查鱼塘后再试') }
+  if (response.status===429) throw new Error('尝试次数过多，请稍后再试');
+  if (action==='kill' && response.status===403 && body.key===killKey) mode(false);
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || '同步失败，请重试');
+  return result;
+}
+if (shared) {
+  const events = new EventSource('/api/pond');
+  events.onmessage = event => {
+    const change = JSON.parse(event.data);
+    if (change.fish) {
+      clockOffset = change.now-Date.now();
+      fish = change.fish.map(createFish);
+      connected = true;
+      message();
+      get('savingError').textContent = '';
+    } else if (change.add) fish.push(createFish(change.add));
+    else if (change.kill) kill(change.kill);
+    updateControls();
+  };
+  events.onerror = () => {
+    connected = false;
+    updateControls();
+    message(events.readyState === EventSource.CLOSED ? '无法连接鱼塘服务，请刷新重试' : '鱼塘正在重连…');
+  };
+} else {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    fish = (saved ?? []).filter(data=>data.rows).map(({id,rows,born})=>createFish({id:id ?? crypto.randomUUID(),rows,born:born ?? Date.now()}));
+  } catch {
+    fish = [];
+  }
+  updateControls();
+}
+</script>
+</body>
+</html>

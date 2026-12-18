@@ -1,0 +1,32 @@
+[Unit]
+Description=Pixel Pond shared game
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=pixel-pond
+StateDirectoryMode=0700
+WorkingDirectory=/srv/pixel-pond
+Environment=HOST=127.0.0.1 PORT=3031 POND_DB=/var/lib/pixel-pond/pond.sqlite
+EnvironmentFile=/etc/pixel-pond.env
+ExecStart=/usr/local/bin/node /srv/pixel-pond/server.mjs
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+UMask=0077
+MemoryMax=256M
+TasksMax=48
+
+[Install]
+WantedBy=multi-user.target
