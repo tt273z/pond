@@ -4,7 +4,7 @@ properties([
     copyArtifactPermission('/production/stage-artifact')
 ])
 
-def preflight = true
+def preflight = currentBuild.getBuildCauses('org.jenkinsci.plugins.workflow.cps.replay.ReplayCause').size() > 0
 timeout(time: 20, unit: 'MINUTES') {
     node('built-in') {
         withEnv(['PATH=/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'COPYFILE_DISABLE=1']) {
